@@ -21,10 +21,43 @@ This is a research/screening tool, not an execution bot and not proof of institu
 
 ## Setup in GitHub
 
-1. Open repository Settings → Secrets and variables → Actions.
-2. Add repository secret `DHAN_ACCESS_TOKEN` using your active Dhan Data API access token. Never paste it into source code or chat.
-3. Open Actions → Institutional Swing Scanner → Run workflow for a manual test, or wait for the weekday schedule (12:30 UTC / 18:00 IST).
-4. Open the completed run and download the `institutional-swing-report` artifact.
+Dhan access tokens expire after 24 hours. For unattended weekday scans, the workflow generates a fresh token at the start of each run with Dhan's official PIN + TOTP endpoint:
+
+`POST https://auth.dhan.co/app/generateAccessToken?dhanClientId=...&pin=...&totp=...`
+
+The API key/secret consent flow is **not** used. Dhan documents that flow as requiring a browser login, so GitHub Actions cannot complete it unattended.
+
+### One-time Dhan setup
+
+1. Log in to [web.dhan.co](https://web.dhan.co).
+2. Subscribe to **Data APIs**. Historical candles used by this scanner need that paid Data API plan. Trading APIs alone are not enough.
+3. Open **Profile → Trading & Data APIs** (Dhan Support also calls this **Access DhanHQ APIs**).
+4. Enable TOTP: choose **Setup TOTP** / **Add TOTP**, confirm the OTP sent to your mobile/email, then copy the **base32 setup code** shown with the QR code. That setup code is `DHAN_TOTP_SECRET`. It is not the 6-digit authenticator code. Scan the QR into an authenticator app as well, then confirm the first 6-digit code.
+5. Note your **Dhan Client ID** from the profile / Trading & Data APIs page. That is `DHAN_CLIENT_ID`.
+6. Note your **Dhan PIN**. That is `DHAN_PIN`.
+
+Static IP whitelisting is **not** required for this scanner. Dhan documents static IP as required for order placement, modification and cancellation. This workflow only generates a token and reads historical data.
+
+### Repository secrets
+
+Open **Settings → Secrets and variables → Actions** and add these repository secrets. Never paste the values into source code, issues, or chat.
+
+| Secret name | Required for unattended runs | Where to get it |
+| --- | --- | --- |
+| `DHAN_CLIENT_ID` | Yes | Dhan Client ID on web.dhan.co Profile / Trading & Data APIs |
+| `DHAN_PIN` | Yes | Your Dhan account PIN |
+| `DHAN_TOTP_SECRET` | Yes | Base32 setup code shown once when TOTP is enabled |
+| `DHAN_ACCESS_TOKEN` | No, fallback only | A 24-hour token from **Generate Access Token / API Key**. Used only when `DHAN_PIN` and `DHAN_TOTP_SECRET` are not set |
+
+If any automated secret is missing, the workflow fails and names the missing secret. If the TOTP secrets are present, the scanner generates a token in memory for that run, masks it in GitHub logs, and does not write it to disk or back into GitHub secrets.
+
+Dhan allows token generation **once every 2 minutes**. The workflow generates one token per run. Do not re-run the workflow immediately after a successful token generation.
+
+### Run the scan
+
+1. Open **Actions → Institutional Swing Scanner → Run workflow** for a manual test, or wait for the weekday schedule (`45 12 * * 1-5`, 12:45 UTC / 18:15 IST).
+2. For a short diagnostic, set `max_symbols` to `5`.
+3. Open the completed run and download the `institutional-swing-report` artifact.
 
 ## Run locally (Mac)
 
@@ -33,8 +66,16 @@ Python 3.10+ recommended (3.11 tested in CI):
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
-export DHAN_ACCESS_TOKEN="YOUR_DHAN_ACCESS_TOKEN"
+
+# Unattended-style local run:
+export DHAN_CLIENT_ID="YOUR_CLIENT_ID"
+export DHAN_PIN="YOUR_PIN"
+export DHAN_TOTP_SECRET="YOUR_BASE32_TOTP_SETUP_CODE"
 python institutional_scanner.py
+
+# Or static fallback:
+# export DHAN_ACCESS_TOKEN="YOUR_DHAN_ACCESS_TOKEN"
+# python institutional_scanner.py
 ```
 
 ## Score interpretation
