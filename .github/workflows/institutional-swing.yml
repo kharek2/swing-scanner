@@ -34,20 +34,22 @@ jobs:
           pip install -r requirements.txt
           pip install pytest
       - name: Syntax check
-        run: python -m py_compile institutional_scanner.py
+        run: python -m py_compile institutional_scanner.py dhan_auth.py
       - name: Unit tests
         run: pytest -q
-      - name: Validate Dhan secret
+      - name: Validate Dhan credentials
         env:
           DHAN_ACCESS_TOKEN: ${{ secrets.DHAN_ACCESS_TOKEN }}
-        run: |
-          if [ -z "$DHAN_ACCESS_TOKEN" ]; then
-            echo "::error::DHAN_ACCESS_TOKEN secret is missing. Add it under Settings > Secrets and variables > Actions."
-            exit 1
-          fi
+          DHAN_CLIENT_ID: ${{ secrets.DHAN_CLIENT_ID }}
+          DHAN_PIN: ${{ secrets.DHAN_PIN }}
+          DHAN_TOTP_SECRET: ${{ secrets.DHAN_TOTP_SECRET }}
+        run: python -u dhan_auth.py
       - name: Run F&O swing scan
         env:
           DHAN_ACCESS_TOKEN: ${{ secrets.DHAN_ACCESS_TOKEN }}
+          DHAN_CLIENT_ID: ${{ secrets.DHAN_CLIENT_ID }}
+          DHAN_PIN: ${{ secrets.DHAN_PIN }}
+          DHAN_TOTP_SECRET: ${{ secrets.DHAN_TOTP_SECRET }}
           LOOKBACK_DAYS: "260"
           MIN_SCORE: "55"
           MAX_SYMBOLS: ${{ inputs.max_symbols || '0' }}

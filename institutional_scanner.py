@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 import requests
 import pandas as pd
+from dhan_auth import resolve_access_token
 
 BASE = "https://api.dhan.co/v2"
 MASTER_URL = "https://images.dhan.co/api-data/api-scrip-master.csv"
@@ -28,8 +29,11 @@ if CLIENT_ID:
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 
 def require_credentials():
-    if not TOKEN:
-        raise RuntimeError("DHAN_ACCESS_TOKEN is missing. Add an active Dhan Data API token in GitHub Actions secrets.")
+    global TOKEN, CLIENT_ID
+    TOKEN, CLIENT_ID = resolve_access_token()
+    SESSION.headers["access-token"] = TOKEN
+    if CLIENT_ID:
+        SESSION.headers["client-id"] = CLIENT_ID
     if LOOKBACK_DAYS < 210:
         logging.warning("LOOKBACK_DAYS=%s: 200-day moving average may be unavailable.", LOOKBACK_DAYS)
 
